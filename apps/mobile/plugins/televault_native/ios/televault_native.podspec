@@ -13,7 +13,7 @@ Pod::Spec.new do |s|
   s.swift_version    = '5.0'
   # Built by CI from core/rust (cargo build --target aarch64-apple-ios -p tv-ffi)
   s.vendored_libraries = 'Frameworks/libtv_ffi.a'
-  s.frameworks       = 'Photos', 'Security', 'UniformTypeIdentifiers'
+  s.frameworks       = 'Photos', 'PhotosUI', 'Security', 'UniformTypeIdentifiers'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386 x86_64 arm64'
