@@ -1,0 +1,30 @@
+[package]
+name = "tv-cli"
+description = "TeleVault command-line front end for the Phase 1 local backup engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "televault"
+path = "src/main.rs"
+
+[features]
+# Enables TV_FAULT_ABORT crash simulation. Test builds only.
+fault-injection = ["tv-core/fault-injection"]
+
+[dependencies]
+tv-core.workspace = true
+tv-crypto.workspace = true
+tv-queue.workspace = true
+tv-engine.workspace = true
+clap.workspace = true
+rpassword.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tv-hasher.workspace = true
+rand_core.workspace = true

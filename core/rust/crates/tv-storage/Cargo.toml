@@ -1,0 +1,20 @@
+[package]
+name = "tv-storage"
+description = "StorageProvider abstraction and the local filesystem adapter (PC folder / external drive path)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tv-core.workspace = true
+tv-hasher.workspace = true
+tv-crypto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+fs2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

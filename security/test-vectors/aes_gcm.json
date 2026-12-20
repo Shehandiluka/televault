@@ -1,0 +1,32 @@
+{
+  "source": "NIST SP 800-38D reference test cases (McGrew & Viega GCM spec); expected values cross-checked with OpenSSL via python-cryptography 50.0.1",
+  "vectors": [
+    {
+      "name": "NIST GCM spec Test Case 13 (AES-256, empty P)",
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "nonce": "000000000000000000000000",
+      "plaintext": "",
+      "aad": "",
+      "ciphertext": "",
+      "tag": "530f8afbc74536b9a963b4f1c4cb738b"
+    },
+    {
+      "name": "NIST GCM spec Test Case 14 (AES-256)",
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "nonce": "000000000000000000000000",
+      "plaintext": "00000000000000000000000000000000",
+      "aad": "",
+      "ciphertext": "cea7403d4d606b6e074ec5d3baf39d18",
+      "tag": "d0d1c8a799996bf0265b98b5d48ab919"
+    },
+    {
+      "name": "NIST GCM spec Test Case 16 (AES-256, with AAD)",
+      "key": "feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308",
+      "nonce": "cafebabefacedbaddecaf888",
+      "plaintext": "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39",
+      "aad": "feedfacedeadbeeffeedfacedeadbeefabaddad2",
+      "ciphertext": "522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa8cb08e48590dbb3da7b08b1056828838c5f61e6393ba7a0abcc9f662",
+      "tag": "76fc6ece0f4e1768cddf8853bb2d551b"
+    }
+  ]
+}

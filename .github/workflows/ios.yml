@@ -1,0 +1,98 @@
+# Builds the TeleVault iPhone app on a GitHub cloud Mac and publishes:
+#   TeleVault.ipa  – unsigned; SideStore / AltStore / Sideloadly sign it with your Apple ID
+#   altstore.json  – SideStore source for one-tap install & updates:
+#                    https://github.com/Shehandiluka/televault/releases/latest/download/altstore.json
+name: Build iOS
+on:
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", "core/**", "database/**", "scripts/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-ios
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/rust
+          key: ios
+      - name: Rust core for iPhone
+        run: scripts/build-ios-rust.sh
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Prepare iOS project
+        run: scripts/prepare-ios.sh
+      - name: Dart analyze + tests
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Build (unsigned)
+        working-directory: apps/mobile
+        run: |
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }} 2>&1 | tee build.log | tail -40
+          test -d build/ios/iphoneos/Runner.app
+      - name: Package IPA + SideStore source
+        working-directory: apps/mobile
+        env:
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          nm -gU Payload/Runner.app/Frameworks/televault_native.framework/televault_native 2>/dev/null | grep -q _tv_call \
+            || nm -gU Payload/Runner.app/Runner | grep -q _tv_call \
+            || { echo "Rust core (tv_call) not linked into the app"; exit 1; }
+          zip -qry TeleVault.ipa Payload
+          VER=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *([^+]+).*/\1/')
+          TAG="v$VER-$RUN"
+          echo "TAG=$TAG" >> $GITHUB_ENV
+          git log -1 --pretty=%B | grep -vE '^(Co-Authored-By|Claude-Session):' | sed '/^\s*$/d' > notes.txt
+          python3 - "$VER" "$RUN" "$TAG" "$REPO" <<'PY'
+          import json, os, sys, datetime
+          ver, run, tag, repo = sys.argv[1:5]
+          ipa = f"https://github.com/{repo}/releases/download/{tag}/TeleVault.ipa"
+          size = os.path.getsize("TeleVault.ipa")
+          notes = "\n".join(l.strip() for l in open("notes.txt") if l.strip())
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          icon = f"https://raw.githubusercontent.com/{repo}/main/apps/mobile/ios-overlay/AppIcon-1024.png"
+          src = {"name": "TeleVault", "identifier": "lk.swiftlabs.televault.source", "subtitle": "Encrypted backups by Swift Labs",
+                 "iconURL": icon, "website": "https://swiftlabslk.com", "tintColor": "3B6CFF",
+                 "apps": [{"name": "TeleVault", "bundleIdentifier": "lk.swiftlabs.televault", "developerName": "Swift Labs",
+                           "subtitle": "Encrypted backup of original photos & videos",
+                           "localizedDescription": "Back up original photos and videos, encrypted on your iPhone, to an external drive, your PC's shared folder or iCloud Drive. Verified, resumable restore.",
+                           "iconURL": icon, "tintColor": "3B6CFF", "category": "utilities",
+                           "versions": [{"version": ver, "buildVersion": run, "date": now, "localizedDescription": notes,
+                                         "downloadURL": ipa, "size": size, "minOSVersion": "14.0"}],
+                           "appPermissions": {"entitlements": [], "privacy": {
+                               "NSPhotoLibraryUsageDescription": "TeleVault reads your original photos and videos to back them up.",
+                               "NSPhotoLibraryAddUsageDescription": "TeleVault saves restored photos and videos back to your library."}}}],
+                 "news": []}
+          json.dump(src, open("altstore.json", "w"), indent=1)
+          PY
+          ls -la TeleVault.ipa
+      - name: Publish release
+        working-directory: apps/mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" TeleVault.ipa altstore.json --title "TeleVault iOS $TAG" --notes-file notes.txt --latest
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs
+          path: |
+            apps/mobile/build.log

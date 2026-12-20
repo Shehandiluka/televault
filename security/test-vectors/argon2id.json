@@ -1,0 +1,31 @@
+{
+  "source": "RFC 9106 section 5.3 (Argon2id with secret and associated data) plus vectors generated with the reference C implementation via argon2-cffi",
+  "rfc9106": {
+    "password": "0101010101010101010101010101010101010101010101010101010101010101",
+    "salt": "02020202020202020202020202020202",
+    "secret": "0303030303030303",
+    "ad": "040404040404040404040404",
+    "m_cost_kib": 32,
+    "t_cost": 3,
+    "p_cost": 4,
+    "tag": "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659"
+  },
+  "reference_impl": [
+    {
+      "password_hex": "636f727265637420686f727365206261747465727920737461706c65",
+      "salt_hex": "000102030405060708090a0b0c0d0e0f",
+      "m_cost_kib": 65536,
+      "t_cost": 3,
+      "p_cost": 4,
+      "tag": "853b272a44db1421c02962669a55eb0994f3cab385ed1c4c79253eee19bab49e"
+    },
+    {
+      "password_hex": "70617373776f7264",
+      "salt_hex": "736f6d6573616c74736f6d6573616c74",
+      "m_cost_kib": 19456,
+      "t_cost": 2,
+      "p_cost": 1,
+      "tag": "2b5dc4054886ec957ef59c73b661c54dd6fb274590b278f657c6d96aac8fa6d1"
+    }
+  ]
+}

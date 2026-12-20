@@ -1,0 +1,21 @@
+[package]
+name = "tv-crypto"
+description = "TeleVault cryptography: AES-256-GCM, Argon2id, key wrapping. Uses vetted RustCrypto crates only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tv-core.workspace = true
+aes-gcm.workspace = true
+argon2.workspace = true
+rand_core.workspace = true
+zeroize.workspace = true
+serde.workspace = true
+base64.workspace = true
+hex.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]

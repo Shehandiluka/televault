@@ -1,0 +1,20 @@
+-- Rollback of 0001. Destroys local state (not remote backups).
+DROP VIEW IF EXISTS v_version_backup_status;
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS sync_checkpoints;
+DROP TABLE IF EXISTS sync_events;
+DROP TABLE IF EXISTS file_index;
+DROP TABLE IF EXISTS job_events;
+DROP TABLE IF EXISTS restore_chunks;
+DROP TABLE IF EXISTS restore_jobs;
+DROP TABLE IF EXISTS backup_jobs;
+DROP TABLE IF EXISTS manifest_copies;
+DROP TABLE IF EXISTS manifests;
+DROP TABLE IF EXISTS backup_copies;
+DROP TABLE IF EXISTS chunks;
+DROP TABLE IF EXISTS asset_versions;
+DROP TABLE IF EXISTS assets;
+DROP TABLE IF EXISTS storage_targets;
+DROP TABLE IF EXISTS key_metadata;
+DROP TABLE IF EXISTS devices;
+DROP TABLE IF EXISTS vault;

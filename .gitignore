@@ -1,0 +1,25 @@
+/core/rust/target/
+**/target/
+*.db
+*.db-wal
+*.db-shm
+*.lock
+!Cargo.lock
+.env
+*.tvk
+*.part
+.vs/
+bin/
+obj/
+build/
+.dart_tool/
+*.iml
+.idea/
+# Flutter / iOS (ios/ is generated in CI by scripts/prepare-ios.sh)
+apps/mobile/ios/
+apps/mobile/build/
+apps/mobile/.flutter-plugins*
+apps/mobile/pubspec.lock
+apps/mobile/plugins/televault_native/ios/Frameworks/*.a
+apps/mobile/Payload/
+*.ipa

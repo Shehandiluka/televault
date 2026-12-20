@@ -1,0 +1,23 @@
+[package]
+name = "tv-restore"
+description = "Streaming, verified, resumable restore of file versions from any storage provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tv-core.workspace = true
+tv-crypto.workspace = true
+tv-hasher.workspace = true
+tv-chunker.workspace = true
+tv-manifest.workspace = true
+tv-storage.workspace = true
+tv-queue.workspace = true
+fs2.workspace = true
+filetime.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

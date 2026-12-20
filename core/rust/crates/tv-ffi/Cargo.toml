@@ -1,0 +1,24 @@
+[package]
+name = "tv-ffi"
+description = "Stable C ABI for TeleVault (iOS/Android apps via platform code, Windows .NET via P/Invoke). JSON request/response, one entry point."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+tv-core.workspace = true
+tv-crypto.workspace = true
+tv-queue.workspace = true
+tv-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+zeroize.workspace = true
+fs2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

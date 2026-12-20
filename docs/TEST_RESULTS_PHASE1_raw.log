@@ -1,0 +1,244 @@
+   Compiling tv-core v0.1.0 (/home/claude/televault/core/rust/crates/tv-core)
+   Compiling tv-crypto v0.1.0 (/home/claude/televault/core/rust/crates/tv-crypto)
+   Compiling tv-hasher v0.1.0 (/home/claude/televault/core/rust/crates/tv-hasher)
+   Compiling tv-chunker v0.1.0 (/home/claude/televault/core/rust/crates/tv-chunker)
+   Compiling tv-manifest v0.1.0 (/home/claude/televault/core/rust/crates/tv-manifest)
+   Compiling tv-storage v0.1.0 (/home/claude/televault/core/rust/crates/tv-storage)
+   Compiling tv-queue v0.1.0 (/home/claude/televault/core/rust/crates/tv-queue)
+   Compiling tv-restore v0.1.0 (/home/claude/televault/core/rust/crates/tv-restore)
+   Compiling tv-engine v0.1.0 (/home/claude/televault/core/rust/crates/tv-engine)
+   Compiling tv-cli v0.1.0 (/home/claude/televault/core/rust/crates/tv-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.07s
+     Running unittests src/lib.rs (target/debug/deps/tv_chunker-b7f9dbcfd7e27947)
+
+running 10 tests
+test plan::tests::boundaries ... ok
+test plan::tests::invalid_chunk_sizes_rejected ... ok
+test plan::tests::huge_files_simulated ... ok
+test reader::tests::reads_every_chunk_in_any_order ... ok
+test sealed::tests::ciphertext_does_not_contain_plaintext ... ok
+test reader::tests::truncated_source_is_detected ... ok
+test sealed::tests::corruption_anywhere_is_detected ... ok
+test sealed::tests::same_nonce_same_plaintext_reproduces_identical_object ... ok
+test sealed::tests::wrong_position_version_asset_or_length_is_rejected ... ok
+test sealed::tests::roundtrip_including_empty_chunk ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/main.rs (target/debug/deps/televault-fbc321218041f2b0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/process_crash.rs (target/debug/deps/process_crash-bae419515bd1c1ff)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_core-318d9885faec19d7)
+
+running 2 tests
+test error::tests::storage_unavailable_is_transient_but_integrity_is_not ... ok
+test error::tests::error_messages_are_generic_for_auth_failures ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_crypto-f343ad3f69363cfe)
+
+running 14 tests
+test aead::tests::nist_known_answer_vectors ... ok
+test aead::tests::tampering_is_detected ... ok
+test aead::tests::random_nonces_do_not_repeat_in_large_sample ... ok
+test kdf::tests::rfc9106_argon2id_vector ... ok
+test kdf::tests::short_salt_rejected ... ok
+test kdf::tests::weak_params_rejected_unless_test ... ok
+test keyring::tests::create_unlock_wrong_password ... ok
+test keyring::tests::dek_is_bound_to_version ... ok
+test keyring::tests::header_json_roundtrips_and_contains_no_plaintext_key ... ok
+test keyring::tests::production_unlock_rejects_weakened_header ... ok
+test keys::tests::debug_output_is_redacted ... ok
+test keys::tests::wrap_roundtrip_and_context_binding ... ok
+test keys::tests::wrapped_key_does_not_contain_plaintext_key ... ok
+test kdf::tests::reference_implementation_vectors ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.92s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_engine-2b6604b0bc686675)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/backup_restore.rs (target/debug/deps/backup_restore-ffd34f3c07964704)
+
+running 20 tests
+test changed_file_creates_new_version_and_old_version_stays_restorable ... ok
+test corrupted_missing_and_reordered_chunks_are_detected_on_restore ... ok
+test corruption_during_upload_is_caught_by_readback_and_retried ... ok
+test deleted_source_never_deletes_backup ... ok
+test destination_disconnected_then_reconnected ... ok
+test destination_full_is_reported_and_job_waits ... ok
+test disaster_recovery_without_database ... ok
+test duplicate_content_is_stored_once_and_both_names_restore ... ok
+test chunk_boundary_sizes ... ok
+test final_verification_detects_bad_copy_and_reuploads_only_that_chunk ... ok
+test interrupted_upload_resumes_without_reuploading_verified_chunks ... ok
+test pause_and_resume_from_another_connection ... ok
+test photo_video_document_roundtrip_byte_identical ... ok
+test second_target_reuses_chunk_encryption_without_nonce_reuse ... ok
+test source_modified_after_scan_fails_safely ... ok
+test storage_contains_no_plaintext_names_or_content ... ok
+test survives_engine_restart_mid_job ... ok
+test nonces_unique_across_many_chunks ... ok
+test tampered_manifest_is_rejected ... ok
+test wrong_password_and_exclusive_lock ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.09s
+
+     Running tests/large_files.rs (target/debug/deps/large_files-e56e80919833ae8a)
+
+running 5 tests
+test large_100mb ... ignored
+test large_10gb ... ignored
+test large_2gb ... ignored
+test large_50gb ... ignored
+test many_chunks_small_chunk_size ... ignored
+
+test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_hasher-e1ea2f494ec9f859)
+
+running 3 tests
+test tests::known_answers ... ok
+test tests::one_million_a_streamed ... ok
+test tests::file_hash_matches_memory_hash_across_buffer_boundaries ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_manifest-21c3c6b0b298c8ff)
+
+running 3 tests
+test tests::structural_validation ... ok
+test tests::roundtrip_and_hides_filename ... ok
+test tests::tampering_and_wrong_key_rejected ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_queue-300d4d6be4e6142a)
+
+running 9 tests
+test jobs::tests::backoff_is_bounded ... ok
+test jobs::tests::transitions_are_validated_and_audited ... ok
+test jobs::tests::crash_recovery_and_retry_scheduling ... ok
+test migrate::tests::refuses_newer_schema ... ok
+test migrate::tests::migrate_up_down_up ... ok
+test state::tests::forbidden_transitions ... ok
+test state::tests::key_transitions ... ok
+test state::tests::roundtrip_names ... ok
+test migrate::tests::reopen_is_idempotent_and_wal_enabled ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_restore-07f192671d1f62b0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/tv_storage-af6263f26fc75d13)
+
+running 6 tests
+test local::tests::disconnected_drive_is_unavailable_and_not_recreated ... ok
+test local::tests::missing_object_reported ... ok
+test local::tests::lists_manifests_only ... ok
+test local::tests::refuses_foreign_vault_and_path_traversal ... ok
+test tests::chunk_size_respects_provider_limit ... ok
+test local::tests::put_get_verify ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests tv_chunker
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_crypto
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_hasher
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_manifest
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_queue
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_restore
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tv_storage
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling tv-core v0.1.0 (/home/claude/televault/core/rust/crates/tv-core)
+   Compiling tv-hasher v0.1.0 (/home/claude/televault/core/rust/crates/tv-hasher)
+   Compiling tv-crypto v0.1.0 (/home/claude/televault/core/rust/crates/tv-crypto)
+   Compiling tv-queue v0.1.0 (/home/claude/televault/core/rust/crates/tv-queue)
+   Compiling tv-storage v0.1.0 (/home/claude/televault/core/rust/crates/tv-storage)
+   Compiling tv-manifest v0.1.0 (/home/claude/televault/core/rust/crates/tv-manifest)
+   Compiling tv-chunker v0.1.0 (/home/claude/televault/core/rust/crates/tv-chunker)
+   Compiling tv-restore v0.1.0 (/home/claude/televault/core/rust/crates/tv-restore)
+   Compiling tv-engine v0.1.0 (/home/claude/televault/core/rust/crates/tv-engine)
+   Compiling tv-cli v0.1.0 (/home/claude/televault/core/rust/crates/tv-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.90s
+     Running unittests src/main.rs (target/debug/deps/televault-0276715be83330ed)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/process_crash.rs (target/debug/deps/process_crash-4e9c1b1cfbb9abca)
+
+running 6 tests
+test cli_recover_without_database_and_wrong_password ... ok
+test crash_after_manifest_upload_before_completion ... ok
+test crash_after_chunk_commits_resumes_without_reupload ... ok
+test crash_between_upload_and_commit_leaves_orphan_that_is_safely_replaced ... ok
+test password_never_appears_in_output_or_database ... ok
+test crash_during_restore_then_resume ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
+

@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/tv-core",
+    "crates/tv-hasher",
+    "crates/tv-crypto",
+    "crates/tv-chunker",
+    "crates/tv-manifest",
+    "crates/tv-storage",
+    "crates/tv-queue",
+    "crates/tv-restore",
+    "crates/tv-engine",
+    "crates/tv-cli",
+    "crates/tv-ffi",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.83"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+tv-core = { path = "crates/tv-core" }
+tv-hasher = { path = "crates/tv-hasher" }
+tv-crypto = { path = "crates/tv-crypto" }
+tv-chunker = { path = "crates/tv-chunker" }
+tv-manifest = { path = "crates/tv-manifest" }
+tv-storage = { path = "crates/tv-storage" }
+tv-queue = { path = "crates/tv-queue" }
+tv-restore = { path = "crates/tv-restore" }
+tv-engine = { path = "crates/tv-engine" }
+
+aes-gcm = "0.10.3"
+argon2 = { version = "0.5.3", features = ["zeroize"] }
+sha2 = "0.10.8"
+rand_core = { version = "0.6.4", features = ["getrandom"] }
+zeroize = { version = "1.8", features = ["derive"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+thiserror = "1"
+hex = "0.4"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+walkdir = "2"
+fs2 = "0.4"
+filetime = "0.2"
+clap = { version = "4", features = ["derive"] }
+rpassword = "7"
+tempfile = "3"
+
+[profile.release]
+debug = 1

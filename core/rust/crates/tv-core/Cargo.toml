@@ -1,0 +1,19 @@
+[package]
+name = "tv-core"
+description = "TeleVault shared types, identifiers, protocol constants and typed errors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+hex.workspace = true
+chrono.workspace = true
+
+[features]
+# Deterministic crash simulation for tests ONLY. Never enable in release builds.
+fault-injection = []

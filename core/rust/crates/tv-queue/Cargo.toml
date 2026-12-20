@@ -1,0 +1,18 @@
+[package]
+name = "tv-queue"
+description = "SQLite persistence: migrations, durable job queue with transactional state machine, catalog of assets/versions/chunks/copies"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tv-core.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
