@@ -70,6 +70,7 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: TeleVaultApp()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
-    expect(find.text('Choose folder'), findsOneWidget);
+    expect(find.text('Telegram'), findsOneWidget);
+    expect(find.text('Drive or PC folder'), findsOneWidget);
   });
 }

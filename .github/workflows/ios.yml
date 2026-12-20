@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -26,24 +26,40 @@ jobs:
         with:
           workspaces: core/rust
           key: ios
-      - name: Rust core for iPhone
-        run: scripts/build-ios-rust.sh
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      - name: Prepare iOS project
-        run: scripts/prepare-ios.sh
-      - name: Dart analyze + tests
+      - name: Dart analyze + tests (fail fast, before the long native builds)
         working-directory: apps/mobile
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos
           flutter test
+      - name: Restore TDLib for iPhone
+        id: tdcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/tdlib-ios
+          key: tdlib-ios-${{ hashFiles('scripts/build-ios-tdlib.sh') }}
+      - name: TDLib + OpenSSL for iPhone (official sources)
+        run: scripts/build-ios-tdlib.sh
+      - name: Save TDLib cache
+        if: steps.tdcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/tdlib-ios
+          key: tdlib-ios-${{ hashFiles('scripts/build-ios-tdlib.sh') }}
+      - name: Rust core for iPhone
+        run: scripts/build-ios-rust.sh
+      - name: Prepare iOS project
+        run: scripts/prepare-ios.sh
       - name: Build (unsigned)
         working-directory: apps/mobile
         run: |
-          flutter build ios --release --no-codesign --build-number=${{ github.run_number }} 2>&1 | tee build.log | tail -40
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }} \
+            --dart-define=TG_API_ID=${{ secrets.TG_API_ID }} --dart-define=TG_API_HASH=${{ secrets.TG_API_HASH }} \
+            2>&1 | tee build.log | tail -40
           test -d build/ios/iphoneos/Runner.app
       - name: Package IPA + SideStore source
         working-directory: apps/mobile

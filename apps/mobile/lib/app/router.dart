@@ -10,6 +10,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/onboarding/unlock_screen.dart';
 import '../features/restore/restore_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/telegram/add_telegram_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final phase = ValueNotifier<AppState>(ref.read(appProvider));
@@ -37,6 +38,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
       GoRoute(path: '/unlock', builder: (_, __) => const UnlockScreen()),
+      GoRoute(path: '/telegram-add', builder: (_, __) => const AddTelegramScreen()),
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.matchedLocation, child: child),
         routes: [

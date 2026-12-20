@@ -646,3 +646,54 @@ fn nonces_unique_across_many_chunks() {
     assert_eq!(total, 100);
     assert_eq!(distinct, 100);
 }
+
+#[test]
+fn second_device_joins_vault_imports_catalog_and_restores() {
+    // Device A (e.g. the PC) backs up to a shared destination.
+    let mut a = setup(64 * KIB);
+    let data = random_bytes(300_000);
+    write(&a.src().join("PC_Document.pdf"), &data);
+    a.vault.scan(&a.src()).unwrap();
+    a.vault.run_pending().unwrap();
+    let store = a.store();
+
+    // Device B (e.g. the iPhone) joins with the password using only the destination.
+    let bdir = tempfile::tempdir().unwrap();
+    let header = fs::read(store.join("vault.tvk")).unwrap();
+    assert!(matches!(
+        Vault::join(&bdir.path().join("b.db"), &header, b"wrong password!", true),
+        Err(Error::WrongPassword)
+    ));
+    let _ = fs::remove_file(bdir.path().join("b.db"));
+    let _ = fs::remove_file(bdir.path().join("b.lock"));
+    let mut b = Vault::join(&bdir.path().join("b.db"), &header, PW, true).unwrap();
+    assert_eq!(b.vault_id(), a.vault.vault_id());
+    let t = b
+        .add_local_target("shared", &store, "local", 64 * KIB)
+        .unwrap();
+    let rep = b.import_catalog(&t).unwrap();
+    assert_eq!((rep.imported, rep.failed), (1, 0));
+    assert_eq!(
+        b.import_catalog(&t).unwrap().already_known,
+        1,
+        "import is idempotent"
+    );
+    let v = b.db().version_list(10, 0, None).unwrap();
+    assert_eq!(v[0].name, "PC_Document.pdf");
+    assert!(v[0].verified);
+    let vid = tv_core::VersionId::parse(&v[0].version_id).unwrap();
+    let f = b
+        .restore(&vid, &bdir.path().join("out"))
+        .unwrap()
+        .1
+        .unwrap();
+    assert_eq!(fs::read(f.path).unwrap(), data);
+
+    // B's own backups go into the same vault and A can import them too.
+    let bsrc = bdir.path().join("src");
+    write(&bsrc.join("IMG_7777.HEIC"), &random_bytes(100_000));
+    b.scan(&bsrc).unwrap();
+    assert_eq!(b.run_pending().unwrap().completed, 1);
+    let rep = a.vault.import_catalog(&a.target).unwrap();
+    assert_eq!(rep.imported, 1);
+}

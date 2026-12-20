@@ -910,6 +910,7 @@ dependencies = [
  "tv-queue",
  "tv-restore",
  "tv-storage",
+ "tv-telegram",
  "walkdir",
 ]
 
@@ -917,6 +918,7 @@ dependencies = [
 name = "tv-ffi"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "fs2",
  "serde",
  "serde_json",
@@ -925,6 +927,8 @@ dependencies = [
  "tv-crypto",
  "tv-engine",
  "tv-queue",
+ "tv-storage",
+ "tv-telegram",
  "zeroize",
 ]
 
@@ -990,6 +994,21 @@ dependencies = [
  "tv-core",
  "tv-crypto",
  "tv-hasher",
+]
+
+[[package]]
+name = "tv-telegram"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "hex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tv-core",
+ "tv-crypto",
+ "tv-hasher",
+ "tv-storage",
 ]
 
 [[package]]

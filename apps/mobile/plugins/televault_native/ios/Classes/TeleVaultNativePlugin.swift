@@ -1,6 +1,7 @@
 import Flutter
 import Photos
 import PhotosUI
+import Security
 import UIKit
 import UniformTypeIdentifiers
 
@@ -94,6 +95,16 @@ public class TeleVaultNativePlugin: NSObject, FlutterPlugin, UIDocumentPickerDel
         case "endBackground":
             endBackground()
             result(true)
+        case "secretKey":
+            // 32 random bytes kept in the Keychain (this device only). Used to
+            // encrypt TDLib's local Telegram session database.
+            guard let name = args["name"] as? String else {
+                result(FlutterError(code: "INVALID_INPUT", message: "name", details: nil))
+                return
+            }
+            result(TeleVaultNativePlugin.keychainSecret(name))
+        case "deviceModel":
+            result("\(UIDevice.current.model) iOS \(UIDevice.current.systemVersion)")
         case "freeSpace":
             let url = URL(fileURLWithPath: NSHomeDirectory())
             let v = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
@@ -113,6 +124,35 @@ public class TeleVaultNativePlugin: NSObject, FlutterPlugin, UIDocumentPickerDel
             defer { tv_string_free(out) }
             return String(cString: out)
         }
+    }
+
+    // MARK: - Keychain
+
+    static func keychainSecret(_ name: String) -> String? {
+        let service = "lk.swiftlabs.televault"
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: name,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data {
+            return data.base64EncodedString()
+        }
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
+        let data = Data(bytes)
+        let add: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: name,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        guard SecItemAdd(add as CFDictionary, nil) == errSecSuccess else { return nil }
+        return data.base64EncodedString()
     }
 
     // MARK: - Paths
@@ -137,6 +177,7 @@ public class TeleVaultNativePlugin: NSObject, FlutterPlugin, UIDocumentPickerDel
             "staging": staging.path,
             "restore": restore.path,
             "store": support.appendingPathComponent("app-state.json").path,
+            "tdlib": support.appendingPathComponent("tdlib", isDirectory: true).path,
         ]
     }
 

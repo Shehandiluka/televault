@@ -90,6 +90,11 @@ fn mobile_flow_through_c_abi() {
         true
     );
 
+    let th = ok(call(json!({"cmd": "targets_health"})));
+    assert_eq!(th[0]["available"], true);
+    assert_eq!(th[0]["type"], "local");
+    assert_eq!(ok(call(json!({"cmd": "tg_available"}))), false);
+    assert_eq!(call(json!({"cmd": "tg_state"}))["ok"], false);
     let versions = ok(call(json!({"cmd": "versions", "args": {"limit": 10}})));
     assert_eq!(versions[0]["name"], "IMG_0001.HEIC");
     assert_eq!(versions[0]["verified"], true);

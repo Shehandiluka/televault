@@ -12,6 +12,7 @@ members = [
     "crates/tv-engine",
     "crates/tv-cli",
     "crates/tv-ffi",
+    "crates/tv-telegram",
 ]
 
 [workspace.package]
@@ -31,6 +32,7 @@ tv-storage = { path = "crates/tv-storage" }
 tv-queue = { path = "crates/tv-queue" }
 tv-restore = { path = "crates/tv-restore" }
 tv-engine = { path = "crates/tv-engine" }
+tv-telegram = { path = "crates/tv-telegram" }
 
 aes-gcm = "0.10.3"
 argon2 = { version = "0.5.3", features = ["zeroize"] }

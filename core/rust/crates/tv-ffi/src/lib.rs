@@ -238,6 +238,18 @@ fn dispatch(req: Request) -> Result<Value> {
             Ok(json!({ "available": marker, "free_bytes": free }))
         }
 
+        "targets_health" => {
+            let list = with_vault(|v| v.targets_health())?;
+            Ok(json!(list
+                .into_iter()
+                .map(|(t, h)| {
+                    let path = serde_json::from_str::<Value>(&t.config_json).ok().and_then(|c| c.get("path").cloned());
+                    json!({ "id": t.id.to_string(), "type": t.kind, "name": t.name, "path": path,
+                            "available": h.available, "free_bytes": h.free_bytes, "message": h.message })
+                })
+                .collect::<Vec<_>>()))
+        }
+
         "scan" => {
             let dir = PathBuf::from(arg_str(a, "dir")?);
             Ok(serde_json::to_value(with_vault(|v| v.scan(&dir))?).unwrap())
@@ -320,6 +332,15 @@ fn dispatch(req: Request) -> Result<Value> {
             )
         }
 
+        "import_catalog" => {
+            let id = TargetId::parse(arg_str(a, "target_id")?)?;
+            Ok(serde_json::to_value(with_vault(|v| v.import_catalog(&id))?).unwrap())
+        }
+
+        "tg_available" => Ok(json!(telegram_available())),
+
+        cmd if cmd.starts_with("tg_") => telegram::dispatch(cmd, a),
+
         "restore_resume" => {
             let job = JobId::parse(arg_str(a, "job_id")?)?;
             let f = with_vault(|v| v.run_restore_job(&job))?;
@@ -331,6 +352,31 @@ fn dispatch(req: Request) -> Result<Value> {
         other => Err(Error::InvalidInput(format!("unknown command `{other}`"))),
     }
 }
+
+fn telegram_available() -> bool {
+    #[cfg(feature = "telegram")]
+    {
+        tv_telegram::TdClient::available()
+    }
+    #[cfg(not(feature = "telegram"))]
+    {
+        false
+    }
+}
+
+#[cfg(not(feature = "telegram"))]
+mod telegram {
+    use super::*;
+    pub fn dispatch(_cmd: &str, _a: &Value) -> Result<Value> {
+        Err(Error::storage(
+            tv_core::StorageErrorKind::Unavailable,
+            "Telegram is not available in this build",
+        ))
+    }
+}
+
+#[cfg(feature = "telegram")]
+mod telegram;
 
 fn free_bytes(p: &Path) -> Option<u64> {
     fs2::available_space(p).ok()

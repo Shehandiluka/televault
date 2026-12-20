@@ -29,11 +29,24 @@ pub use backup::{JobOutcome, PathStatus, RunReport};
 pub use media::media_type_for;
 pub use recover::{recover_from_local_target, recover_from_provider, RecoveryReport};
 pub use scan::ScanReport;
+
+#[derive(Debug, Default, Clone, Serialize)]
+pub struct ImportReport {
+    pub imported: u64,
+    pub already_known: u64,
+    pub failed: u64,
+    pub last_error: Option<String>,
+}
 pub use tv_restore::RestoredFile;
 
 #[derive(Serialize, Deserialize)]
 struct LocalTargetConfig {
     path: PathBuf,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct TelegramTargetConfig {
+    pub chat_id: i64,
 }
 
 pub struct Vault {
@@ -42,7 +55,16 @@ pub struct Vault {
     header: VaultKeyHeader,
     providers: HashMap<TargetId, Arc<dyn StorageProvider>>,
     stop: Arc<AtomicBool>,
+    #[cfg_attr(not(feature = "telegram"), allow(dead_code))]
+    work_dir: PathBuf,
     _lock: File,
+}
+
+fn work_dir(db_path: &Path) -> PathBuf {
+    db_path
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn lock_db(db_path: &Path) -> Result<File> {
@@ -93,6 +115,7 @@ impl Vault {
             header,
             providers: HashMap::new(),
             stop: Arc::new(AtomicBool::new(false)),
+            work_dir: work_dir(db_path),
             _lock: lock,
         })
     }
@@ -132,6 +155,7 @@ impl Vault {
             header,
             providers: HashMap::new(),
             stop: Arc::new(AtomicBool::new(false)),
+            work_dir: work_dir(db_path),
             _lock: lock,
         })
     }
@@ -190,6 +214,7 @@ impl Vault {
             header,
             providers: HashMap::new(),
             stop: Arc::new(AtomicBool::new(false)),
+            work_dir: work_dir(db_path),
             _lock: lock,
         })
     }
@@ -244,6 +269,133 @@ impl Vault {
             Some(&format!("{{\"target\":\"{id}\",\"type\":\"{kind}\"}}")),
         )?;
         Ok(id)
+    }
+
+    /// Register a Telegram private channel as a backup target (Phase 3).
+    #[cfg(feature = "telegram")]
+    pub fn add_telegram_target(
+        &mut self,
+        name: &str,
+        chat_id: i64,
+        chunk_size: u64,
+    ) -> Result<TargetId> {
+        tv_chunker::ChunkPlan::new(0, chunk_size)?;
+        let id = TargetId::new();
+        let p = tv_telegram::TelegramProvider::new(
+            tv_telegram::TdClient::existing(),
+            chat_id,
+            self.header.vault_id,
+            self.work_dir.join("telegram-upload"),
+            chunk_size,
+        );
+        p.initialize(&id, &self.header.vault_id)?;
+        if p.locate(&tv_storage::ObjectKey::VaultHeader)?.is_none() {
+            p.put_object(&tv_storage::ObjectKey::VaultHeader, &self.header.to_json()?)?;
+        }
+        self.db.add_target(&TargetRow {
+            id,
+            kind: "telegram".into(),
+            name: name.into(),
+            config_json: serde_json::to_string(&TelegramTargetConfig { chat_id }).unwrap(),
+            chunk_size,
+            max_object_size: Some(tv_telegram::MAX_OBJECT_SIZE),
+            enabled: true,
+            required: true,
+        })?;
+        self.db.audit(
+            "target_added",
+            Some(&format!("{{\"target\":\"{id}\",\"type\":\"telegram\"}}")),
+        )?;
+        Ok(id)
+    }
+
+    /// Bring backups made by OTHER devices of this vault into the local
+    /// catalog, by reading the encrypted manifests at a destination. Needed so
+    /// a new or second device can browse and restore everything.
+    pub fn import_catalog(&mut self, target: &TargetId) -> Result<ImportReport> {
+        let p = self.provider(target)?;
+        let mut rep = ImportReport::default();
+        for loc in p.list_manifests()? {
+            let obj = match p.get_object(&loc) {
+                Ok(o) => o,
+                Err(e) => {
+                    rep.failed += 1;
+                    rep.last_error = Some(e.code().as_str().into());
+                    continue;
+                }
+            };
+            let opened = match tv_manifest::open_manifest(&obj, &self.mk) {
+                Ok(o) => o,
+                Err(e) => {
+                    rep.failed += 1;
+                    rep.last_error = Some(e.code().as_str().into());
+                    continue;
+                }
+            };
+            let m = opened.manifest;
+            if self.db.version_exists(&m.version_id)? {
+                rep.already_known += 1;
+                continue;
+            }
+            let chunks = m
+                .chunks
+                .iter()
+                .map(|c| {
+                    Ok(tv_queue::ImportedChunk {
+                        index: c.index,
+                        offset: c.offset,
+                        len: c.len,
+                        plaintext_hash: c.plaintext_sha256.clone(),
+                        ciphertext_hash: c.ciphertext_sha256.clone(),
+                        ciphertext_size: c.ciphertext_size,
+                        nonce: hex::decode(&c.nonce)
+                            .map_err(|_| Error::Corrupt("manifest nonce".into()))?,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            self.db.import_version(&tv_queue::ImportedVersion {
+                asset_id: m.asset_id,
+                version_id: m.version_id,
+                version_number: m.version_number,
+                name: m.original_name.clone(),
+                media_type: m.media_type.clone(),
+                mime_type: m.mime_type.clone(),
+                sha256: m.sha256.clone(),
+                file_size: m.file_size,
+                source_mtime_ns: m.source_mtime_unix_ns,
+                chunk_size: m.chunk_size,
+                key_version: m.key_version,
+                wrapped_dek: opened.wrapped_dek.0.to_vec(),
+                created_at: m.created_at.clone(),
+                chunks,
+                manifest_format: m.manifest_format,
+                manifest_payload: obj.clone(),
+                manifest_hash: tv_core::hex32(&tv_hasher::sha256(&obj)),
+                manifest_locator: loc.0.clone(),
+                target_id: *target,
+            })?;
+            rep.imported += 1;
+        }
+        Ok(rep)
+    }
+
+    /// Reachability of every destination (for dashboards).
+    pub fn targets_health(&mut self) -> Result<Vec<(TargetRow, tv_storage::StorageHealth)>> {
+        let mut out = Vec::new();
+        for t in self.db.targets(false)? {
+            let h = match self.provider(&t.id).and_then(|p| p.health_check()) {
+                Ok(h) => h,
+                Err(e) => tv_storage::StorageHealth {
+                    available: false,
+                    free_bytes: None,
+                    message: e.to_string(),
+                },
+            };
+            self.db
+                .set_target_health(&t.id, if h.available { "ok" } else { "unavailable" })?;
+            out.push((t, h));
+        }
+        Ok(out)
     }
 
     /// Replace the provider for a target (tests use this to inject faults;

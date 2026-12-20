@@ -40,6 +40,7 @@ class AppPaths {
   String get staging => m['staging']!;
   String get restore => m['restore']!;
   String get store => m['store']!;
+  String get tdlib => m['tdlib'] ?? '${m['support']}/tdlib';
 }
 
 /// Thin wrapper over the `televault/native` method channel. All engine work is
@@ -107,5 +108,8 @@ class NativeApi {
   Future<void> keepAwake(bool on) => _call('keepAwake', {'on': on});
   Future<void> beginBackground() => _call('beginBackground');
   Future<void> endBackground() => _call('endBackground');
+  /// Random 32-byte secret kept in the iOS Keychain (base64).
+  Future<String?> secretKey(String name) => _call<String>('secretKey', {'name': name});
+  Future<String> deviceModel() async => (await _call<String>('deviceModel')) ?? 'iPhone';
   Future<int?> freeSpace() async => (await _call<num>('freeSpace'))?.toInt();
 }

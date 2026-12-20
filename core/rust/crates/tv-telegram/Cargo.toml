@@ -1,0 +1,27 @@
+[package]
+name = "tv-telegram"
+description = "Telegram storage adapter for TeleVault over the official TDLib JSON interface (td_json_client)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[features]
+# Link against TDLib (libtdjson). Without it the adapter compiles but reports
+# "TDLib not available in this build".
+tdjson = []
+
+[dependencies]
+tv-core.workspace = true
+tv-hasher.workspace = true
+tv-crypto.workspace = true
+tv-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+base64.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

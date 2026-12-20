@@ -11,6 +11,9 @@ class AppStore {
   String? destinationName;
   bool includePhotos = true;
   bool includeVideos = true;
+  bool telegram = false;
+  int? tgApiId;
+  String? tgApiHash;
   final Set<String> done = <String>{};
 
   Future<void> load() async {
@@ -22,6 +25,9 @@ class AppStore {
       destinationName = m['destination_name'] as String?;
       includePhotos = m['include_photos'] as bool? ?? true;
       includeVideos = m['include_videos'] as bool? ?? true;
+      telegram = m['telegram'] as bool? ?? false;
+      tgApiId = (m['tg_api_id'] as num?)?.toInt();
+      tgApiHash = m['tg_api_hash'] as String?;
       done
         ..clear()
         ..addAll(((m['done'] as List?) ?? const []).cast<String>());
@@ -37,6 +43,9 @@ class AppStore {
       'destination_name': destinationName,
       'include_photos': includePhotos,
       'include_videos': includeVideos,
+      'telegram': telegram,
+      'tg_api_id': tgApiId,
+      'tg_api_hash': tgApiHash,
       'done': done.toList(),
     }), flush: true);
     await tmp.rename(path);

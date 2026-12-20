@@ -12,7 +12,9 @@ Pod::Spec.new do |s|
   s.platform         = :ios, '14.0'
   s.swift_version    = '5.0'
   # Built by CI from core/rust (cargo build --target aarch64-apple-ios -p tv-ffi)
-  s.vendored_libraries = 'Frameworks/libtv_ffi.a'
+  s.vendored_libraries = 'Frameworks/libtv_ffi.a', 'Frameworks/libtdjson_all.a'
+  # TDLib (official, built from source by scripts/build-ios-tdlib.sh) needs libc++ and zlib
+  s.libraries        = 'c++', 'z'
   s.frameworks       = 'Photos', 'PhotosUI', 'Security', 'UniformTypeIdentifiers'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

@@ -61,6 +61,40 @@ pub struct ChunkRow {
     pub key_version: u32,
 }
 
+#[derive(Clone, Debug)]
+pub struct ImportedChunk {
+    pub index: u64,
+    pub offset: u64,
+    pub len: u64,
+    pub plaintext_hash: String,
+    pub ciphertext_hash: String,
+    pub ciphertext_size: u64,
+    pub nonce: Vec<u8>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ImportedVersion {
+    pub asset_id: AssetId,
+    pub version_id: VersionId,
+    pub version_number: u32,
+    pub name: String,
+    pub media_type: String,
+    pub mime_type: Option<String>,
+    pub sha256: String,
+    pub file_size: u64,
+    pub source_mtime_ns: Option<i64>,
+    pub chunk_size: u64,
+    pub key_version: u32,
+    pub wrapped_dek: Vec<u8>,
+    pub created_at: String,
+    pub chunks: Vec<ImportedChunk>,
+    pub manifest_format: u16,
+    pub manifest_payload: Vec<u8>,
+    pub manifest_hash: String,
+    pub manifest_locator: String,
+    pub target_id: TargetId,
+}
+
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct DashboardStats {
     pub versions: u64,
@@ -694,6 +728,83 @@ impl Db {
             )
             .optional()
             .map_err(dberr)
+    }
+
+    // ---------------- catalog import (other devices' backups) ----------------
+
+    pub fn version_exists(&self, id: &VersionId) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT 1 FROM asset_versions WHERE id=?1",
+                [id.to_string()],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(dberr)?
+            .is_some())
+    }
+
+    /// Record a version that another device backed up (found through its
+    /// manifest on a destination) so it can be browsed and restored here.
+    /// One transaction. Chunk auth tags are not in manifests: stored as zeros
+    /// (the tag is verified from the object itself on restore).
+    pub fn import_version(&mut self, imp: &ImportedVersion) -> Result<()> {
+        let tx = self.conn.transaction().map_err(dberr)?;
+        let now = now_rfc3339();
+        tx.execute(
+            &format!("INSERT INTO assets({ASSET_COLS},created_at) VALUES (?1,?2,NULL,NULL,?3,?4,NULL,?5)"),
+            params![imp.asset_id.to_string(), imp.name, imp.mime_type, imp.media_type, now],
+        )
+        .or_else(|e| match e {
+            rusqlite::Error::SqliteFailure(f, _) if f.code == rusqlite::ErrorCode::ConstraintViolation => Ok(0),
+            e => Err(e),
+        })
+        .map_err(dberr)?;
+        tx.execute(
+            &format!("INSERT INTO asset_versions({VERSION_COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,NULL,?11)"),
+            params![
+                imp.version_id.to_string(), imp.asset_id.to_string(), imp.version_number, imp.sha256,
+                imp.file_size as i64, imp.source_mtime_ns, imp.chunk_size as i64, imp.chunks.len() as i64,
+                imp.key_version, imp.wrapped_dek, imp.created_at
+            ],
+        )
+        .map_err(dberr)?;
+        for c in &imp.chunks {
+            tx.execute(
+                &format!("INSERT INTO chunks({CHUNK_COLS},created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)"),
+                params![
+                    ChunkId::new().to_string(), imp.version_id.to_string(), c.index as i64, c.offset as i64, c.len as i64,
+                    c.plaintext_hash, c.ciphertext_hash, c.ciphertext_size as i64, c.nonce, vec![0u8; 16],
+                    imp.key_version, now
+                ],
+            )
+            .map_err(dberr)?;
+        }
+        let mid = JobId::new().to_string();
+        tx.execute(
+            "INSERT INTO manifests(id,version_id,manifest_format,key_version,encrypted_payload,ciphertext_hash,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            params![mid, imp.version_id.to_string(), imp.manifest_format, imp.key_version, imp.manifest_payload, imp.manifest_hash, now],
+        )
+        .map_err(dberr)?;
+        tx.execute(
+            "INSERT INTO manifest_copies(manifest_id,target_id,remote_locator,status,verified_at) VALUES (?1,?2,?3,'verified',?4)",
+            params![mid, imp.target_id.to_string(), imp.manifest_locator, now],
+        )
+        .map_err(dberr)?;
+        let jid = JobId::new().to_string();
+        tx.execute(
+            "INSERT INTO backup_jobs(id,version_id,target_id,status,chunks_total,chunks_done,created_at,updated_at,completed_at)
+             VALUES (?1,?2,?3,'Completed',?4,?4,?5,?5,?5)",
+            params![jid, imp.version_id.to_string(), imp.target_id.to_string(), imp.chunks.len() as i64, now],
+        )
+        .map_err(dberr)?;
+        tx.execute(
+            "INSERT INTO job_events(job_kind,job_id,from_status,to_status,reason,created_at) VALUES ('backup',?1,NULL,'Completed','imported from destination manifest (backed up by another device)',?2)",
+            params![jid, now],
+        )
+        .map_err(dberr)?;
+        tx.commit().map_err(dberr)
     }
 
     // ---------------- reporting ----------------

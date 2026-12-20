@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/format.dart';
@@ -23,34 +24,60 @@ class SettingsScreen extends ConsumerWidget {
       children: [
         Text('Settings', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 16),
-        const _Header('Backup destination'),
+        const _Header('Backup destinations'),
         Card(
           child: Column(children: [
-            ListTile(
-              leading: Icon(app.destinationAvailable ? Icons.check_circle : Icons.error, color: app.destinationAvailable ? TvColors.ok : TvColors.warn),
-              title: Text(app.destinationName ?? '—'),
-              subtitle: Text(app.destinationAvailable
-                  ? 'Connected${app.destinationFreeBytes != null ? ' · ${formatBytes(app.destinationFreeBytes!)} free' : ''}'
-                  : 'Not reachable'),
-            ),
+            for (final d in app.destinations)
+              ListTile(
+                leading: Icon(d['type'] == 'telegram' ? Icons.send : Icons.usb,
+                    color: d['available'] == true ? TvColors.ok : TvColors.warn),
+                title: Text('${d['name']}'),
+                subtitle: Text(d['available'] == true
+                    ? 'Connected${d['free_bytes'] != null ? ' · ${formatBytes(d['free_bytes'] as num)} free' : ''}'
+                    : 'Not reachable · ${d['message'] ?? ''}'),
+              ),
             ListTile(
               leading: const Icon(Icons.refresh),
-              title: const Text('Check connection'),
+              title: const Text('Check connections'),
               onTap: () => ref.read(appProvider.notifier).reconnectDestination(),
             ),
+            if (!app.destinations.any((d) => d['type'] == 'telegram'))
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text('Add Telegram destination'),
+                subtitle: const Text('Keeps a second encrypted copy in your Telegram account'),
+                onTap: running ? null : () => context.push('/telegram-add'),
+              ),
+            if (app.destinations.any((d) => d['type'] != 'telegram'))
+              ListTile(
+                leading: const Icon(Icons.drive_folder_upload),
+                title: const Text('Locate destination folder again'),
+                subtitle: const Text('Use if the drive or share was renamed or moved'),
+                onTap: running
+                    ? null
+                    : () async {
+                        try {
+                          await ref.read(appProvider.notifier).relocateDestination();
+                        } on TvError catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+                          }
+                        }
+                      },
+              ),
             ListTile(
-              leading: const Icon(Icons.drive_folder_upload),
-              title: const Text('Locate destination folder again'),
-              subtitle: const Text('Use if the drive or share was renamed or moved'),
+              leading: const Icon(Icons.cloud_sync),
+              title: const Text('Load backups from other devices'),
+              subtitle: const Text('Reads the encrypted file lists at your destinations'),
               onTap: running
                   ? null
                   : () async {
+                      final messenger = ScaffoldMessenger.of(context);
                       try {
-                        await ref.read(appProvider.notifier).relocateDestination();
+                        final n = await ref.read(appProvider.notifier).refreshCatalog();
+                        messenger.showSnackBar(SnackBar(content: Text('$n new files found')));
                       } on TvError catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-                        }
+                        messenger.showSnackBar(SnackBar(content: Text(e.message)));
                       }
                     },
             ),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/native.dart';
 import 'app_store.dart';
+import 'telegram_controller.dart';
 
 enum AppPhase { loading, onboarding, locked, ready, error }
 
@@ -13,6 +14,7 @@ class AppState {
     this.destinationAvailable = false,
     this.destinationFreeBytes,
     this.error,
+    this.destinations = const [],
   });
 
   final AppPhase phase;
@@ -21,6 +23,8 @@ class AppState {
   final bool destinationAvailable;
   final int? destinationFreeBytes;
   final String? error;
+  /// Every destination with live status: {id, type, name, available, free_bytes, message}
+  final List<Map<String, dynamic>> destinations;
 
   AppState copyWith({
     AppPhase? phase,
@@ -29,6 +33,7 @@ class AppState {
     bool? destinationAvailable,
     int? destinationFreeBytes,
     String? error,
+    List<Map<String, dynamic>>? destinations,
   }) =>
       AppState(
         phase: phase ?? this.phase,
@@ -37,6 +42,7 @@ class AppState {
         destinationAvailable: destinationAvailable ?? this.destinationAvailable,
         destinationFreeBytes: destinationFreeBytes ?? this.destinationFreeBytes,
         error: error ?? this.error,
+        destinations: destinations ?? this.destinations,
       );
 }
 
@@ -70,7 +76,10 @@ class AppController extends Notifier<AppState> {
         paths: p,
         destinationName: s.destinationName,
       );
-      if (unlocked) await reconnectDestination();
+      if (unlocked) {
+        await _startTelegramIfUsed();
+        await reconnectDestination();
+      }
     } catch (e) {
       state = state.copyWith(phase: AppPhase.error, error: '$e');
     }
@@ -102,10 +111,43 @@ class AppController extends Notifier<AppState> {
     await _finishSetup(r['target_id'] as String, folder.name);
   }
 
-  Future<void> _finishSetup(String targetId, String name) async {
+  Future<void> createVaultOnTelegram(String password) async {
+    await _n.core('tg_create_vault', {'db': paths.db, 'password': password}, true);
+    store.telegram = true;
+    await _finishSetup(null, 'Telegram');
+  }
+
+  Future<Map<String, dynamic>> joinVaultOnTelegram(int chatId, String password) async {
+    final r = await _n.core('tg_join_vault', {'db': paths.db, 'password': password, 'chat_id': chatId}, true)
+        as Map<String, dynamic>;
+    store.telegram = true;
+    await _finishSetup(null, 'Telegram');
+    return r;
+  }
+
+  /// Add Telegram as an extra destination (creates a private channel).
+  Future<void> addTelegramDestination() async {
+    await _n.core('tg_add_target', const {}, true);
+    store.telegram = true;
+    await store.save();
+    await reconnectDestination();
+  }
+
+  /// Pull in backups made by other devices of this vault (reads manifests).
+  Future<int> refreshCatalog() async {
+    var n = 0;
+    for (final d in state.destinations) {
+      if (d['available'] != true) continue;
+      final r = await _n.core('import_catalog', {'target_id': d['id']}, true) as Map<String, dynamic>;
+      n += (r['imported'] as num).toInt();
+    }
+    return n;
+  }
+
+  Future<void> _finishSetup(String? targetId, String name) async {
     store
-      ..targetId = targetId
-      ..destinationName = name;
+      ..targetId = targetId ?? store.targetId
+      ..destinationName = store.destinationName ?? name;
     await store.save();
     state = state.copyWith(phase: AppPhase.ready, destinationName: name);
     await reconnectDestination();
@@ -114,7 +156,17 @@ class AppController extends Notifier<AppState> {
   Future<void> unlock(String password) async {
     await _n.core('unlock', {'db': paths.db, 'password': password}, true);
     state = state.copyWith(phase: AppPhase.ready);
+    await _startTelegramIfUsed();
     await reconnectDestination();
+  }
+
+  Future<void> _startTelegramIfUsed() async {
+    if (!store.telegram) return;
+    try {
+      await ref.read(telegramProvider.notifier).start();
+    } catch (_) {
+      // shown as "Telegram not connected" in destinations
+    }
   }
 
   Future<void> lock() async {
@@ -122,25 +174,34 @@ class AppController extends Notifier<AppState> {
     state = state.copyWith(phase: AppPhase.locked);
   }
 
-  /// Re-open the remembered destination folder and point the engine at its
-  /// current path. Returns whether it is reachable.
+  /// Re-open the remembered destination folder (if any), point the engine at
+  /// its current path, then read the live status of every destination.
+  /// Returns whether at least one destination is reachable.
   Future<bool> reconnectDestination() async {
-    var ok = false;
-    int? free;
     try {
-      final f = await _n.resolveFolder();
       final tid = store.targetId;
-      if (f != null && tid != null) {
-        await _n.core('set_target_path', {'target_id': tid, 'path': f.path});
-        final h = await _n.core('target_health', {'target_id': tid}) as Map<String, dynamic>;
-        ok = h['available'] == true;
-        free = (h['free_bytes'] as num?)?.toInt();
+      if (tid != null) {
+        final f = await _n.resolveFolder();
+        if (f != null) await _n.core('set_target_path', {'target_id': tid, 'path': f.path});
       }
     } on TvError {
-      ok = false;
+      // folder unreachable: reported by targets_health below
     }
-    state = state.copyWith(destinationAvailable: ok, destinationFreeBytes: free);
-    return ok;
+    var list = <Map<String, dynamic>>[];
+    try {
+      list = ((await _n.core('targets_health', const {}, true)) as List).cast<Map<String, dynamic>>();
+    } on TvError {
+      list = const [];
+    }
+    final local = list.where((d) => d['type'] != 'telegram').firstOrNull;
+    final any = list.any((d) => d['available'] == true);
+    state = state.copyWith(
+      destinations: list,
+      destinationAvailable: any,
+      destinationFreeBytes: (local?['free_bytes'] as num?)?.toInt(),
+      destinationName: list.isEmpty ? state.destinationName : list.map((d) => d['name']).join(' + '),
+    );
+    return any;
   }
 
   /// Point the existing destination at a folder again (after it moved or the
