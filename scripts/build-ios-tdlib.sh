@@ -55,7 +55,9 @@ else
   LIBS=$(find . "$WORK/td-install" -name '*.a' 2>/dev/null | grep -v CMakeFiles | sort -u)
   echo "$LIBS"
   libtool -static -o "$OUT/libtdjson_all.a" $LIBS "$SSL/lib/libssl.a" "$SSL/lib/libcrypto.a" 2>/dev/null
-  nm -gU "$OUT/libtdjson_all.a" 2>/dev/null | grep -q " _td_create_client_id" || { echo "td_create_client_id missing"; exit 1; }
+  # (no `grep -q` in a pipe: with pipefail, nm's SIGPIPE would fail the check)
+  nm -gU "$OUT/libtdjson_all.a" > "$WORK/symbols.txt" 2>/dev/null || true
+  grep " _td_create_client_id" "$WORK/symbols.txt" || { echo "td_create_client_id missing"; exit 1; }
   ls -la "$OUT/libtdjson_all.a"
 fi
 

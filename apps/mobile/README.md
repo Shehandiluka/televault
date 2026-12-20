@@ -4,7 +4,7 @@ Flutter app (Riverpod + GoRouter) + a local iOS plugin (`plugins/televault_nativ
 
 ## What it does
 * Backs up **original** photos/videos from PhotoKit (`PHAssetResourceManager`: HEIC stays HEIC, Live Photo video included, RAW alternates included, originals downloaded from iCloud if needed). Edits are not included yet.
-* Destination = a folder picked in Files: USB-C/Lightning external drive, the PC's shared folder (Files → ⋯ → Connect to Server → `smb://PC-NAME`), iCloud Drive, or On My iPhone.
+* Destination = **Telegram** (private channel in your account, via official TDLib) and/or a folder picked in Files: USB-C/Lightning external drive, the PC's shared folder (Files → ⋯ → Connect to Server → `smb://PC-NAME`), iCloud Drive, or On My iPhone.
 * Create a new vault, or **join the vault the PC created** in that folder (same password) — PC and iPhone then back up into one vault, and `televault recover` on the PC restores both.
 * An item counts as backed up only after the engine re-read and verified every chunk and the manifest at the destination.
 * Restore to Files (`On My iPhone → TeleVault → Restored`) or back into Photos; every restore is SHA-256 verified.
@@ -16,7 +16,7 @@ Flutter app (Riverpod + GoRouter) + a local iOS plugin (`plugins/televault_nativ
 ## Honest limitations (this build)
 * iOS does not allow continuous background uploads: keep the app open during a large first backup (the screen stays awake). If iOS suspends it, the next run continues from the last verified chunk.
 * The vault password is asked at every app launch (Keychain unlock comes later).
-* One destination per iPhone in the app UI (the engine supports several).
+* At most one folder destination + Telegram in the app UI (the engine supports more).
 * Each item is exported to a private staging folder before encryption, so free space ≥ the largest single video is needed.
 * Android build: not yet.
 

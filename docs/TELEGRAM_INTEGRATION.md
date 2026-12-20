@@ -1,25 +1,32 @@
-# Telegram Integration (Phase 3 — design, not implemented)
+# Telegram Integration (Phase 3 — implemented for iPhone, Dec 2026)
 
-> Nothing in this document is implemented yet. Limits and API behaviour MUST be re-verified against the official documentation (https://core.telegram.org/tdlib/docs/, https://core.telegram.org/api/files) at the start of Phase 3.
+## Library
+* **Official TDLib** (https://github.com/tdlib/td), pinned commit `ba53e6ae` (TDLib 1.8.72), built from source in CI together with OpenSSL 3.0 LTS (`scripts/build-ios-tdlib.sh`), linked statically into the iPhone app.
+* Accessed only through TDLib's JSON interface (`td_create_client_id / td_send / td_receive / td_execute`) from the Rust crate `tv-telegram`. No Bot API, no unofficial endpoints.
+* Telegram **api_id / api_hash** (my.telegram.org) identify the app build. Injected at build time from GitHub secrets `TG_API_ID`, `TG_API_HASH`; if absent, the app asks for them once.
 
-## Approach
-* **TDLib** (official, user-account MTProto client) via its JSON interface (`td_json_client`) driven from Rust, or the .NET binding on Windows. Never the Bot API for storage (different, smaller limits) and never unofficial scraping.
-* Authentication through TDLib's documented authorization states (phone → code → optional 2FA password). The 2FA password is entered by the user in the UI and never stored by TeleVault.
-* Destination: a **private channel owned by the user**, created or selected explicitly. Channel ID stored in `storage_targets.config_json`; TDLib session files stored in the app data folder with OS protection (TDLib database encryption key held in DPAPI/Keystore/Keychain).
+## Sign-in
+TDLib authorization states are surfaced 1:1: phone number → code (Telegram app / SMS) → two-step password (if set) → email address / email code (if Telegram requires it). The 2-step password is passed to TDLib and never stored by TeleVault. TDLib's local session database is encrypted with a random 32-byte key kept in the iOS Keychain (`AfterFirstUnlockThisDeviceOnly`).
 
-## Object mapping
-* Each encrypted chunk/manifest is sent as a document (`inputMessageDocument` with `inputFileLocal`) from a temporary file containing only ciphertext.
-* Caption: an opaque tag `tv1:<hex(sha256(vault_id|object key))[..32]>` — no names, no hashes of plaintext. Enables `locate()` through chat search for DB-less recovery.
-* Locator persisted per copy: `{chat_id, message_id, remote unique file id}`. `file_id` alone is not treated as a durable guarantee: verification downloads the object and compares SHA-256.
-* `vault.tvk` stored as a pinned document.
+## Storage model
+* Destination = a **private channel** created by the app (`TeleVault Backup`), stored as `storage_targets.config_json = {"chat_id": …}`.
+* Each encrypted object is one document message, uploaded from a temp file named with random hex.
+* Caption = fixed words + opaque tag: `tvbackup tvchunk t<24 hex>`, `tvbackup tvmanifest t<24 hex>`, `tvbackup tvvault`. Tag = SHA-256(vault_id ‖ object key)[..12 bytes]. No names, sizes of originals, or plaintext hashes.
+* Locator per copy: `{"c": chat_id, "m": message_id, "u": remote unique file id, "s": size}`.
+* Upload is complete only after `updateMessageSendSucceeded` (server-confirmed message id). Failures (`updateMessageSendFailed`) are mapped to typed errors; 429/FLOOD_WAIT → `STORAGE_RATE_LIMITED` (job waits); TDLib itself also retries flood waits.
 
-## Limits, errors, rate control
-* Max object size **queried/configured at runtime**, never hardcoded; chunk size = min(configured, limit − safety margin) via `effective_chunk_size`.
-* FloodWait / rate-limit errors ⇒ `STORAGE_RATE_LIMITED` with the server-provided wait, job → `WaitingForStorage`; bounded concurrency (start at 1–2 parallel uploads).
-* Error classification maps TDLib errors to `StorageErrorKind` (Unavailable / RateLimited / TooLarge / NotFound / Other).
-* Respect Telegram ToS: a private personal archive, normal client behaviour, no abuse of limits.
+## Verification
+* Per object after upload: message exists, document size equals the object size, upload completed.
+* Before a job is `Completed`: the engine's end-to-end step **downloads every chunk back from Telegram**, checks ciphertext SHA-256, decrypts with AEAD binding, checks plaintext SHA-256 and the whole-file SHA-256; the manifest is downloaded and decrypted too. A `file_id` is never treated as proof.
 
-## Guarantees
-* Telegram disconnected ⇒ local backups continue (other targets unaffected).
-* Remote objects are never deleted because a local file was deleted.
-* If Telegram rejects an object, the job fails/waits for that target only; other targets still satisfy policy; the dashboard never claims Telegram has a copy it does not.
+## Recovery & other devices
+* `tg_join_vault`: a new phone signs in, finds channels containing `tvbackup tvvault` (`searchMessages`), downloads the vault header, unlocks it with the vault password, then imports the catalog by downloading and decrypting every manifest (`tvmanifest` search). Everything is then restorable.
+* `locate(key)` uses `searchChatMessages(tag)`, so chunks are found even without the database.
+
+## Limits and honest caveats
+* Object size cap configured at 1.5 GiB (below Telegram's 2 GB user limit); TeleVault chunks are 8 MiB, so the cap is never reached.
+* Upload/download speed and limits are decided by Telegram; very large first backups take time.
+* iOS background limits apply: keep the app open during big uploads; jobs resume from the last verified chunk.
+* Superseded duplicate messages (re-uploads after a crash) are left in the channel (wasted space only); cleanup belongs to the safe-deletion policies of Phase 7.
+* Deleting messages in the channel destroys those backups — the channel description warns about this.
+* Windows (Phase 2) will use the same `tv-telegram` crate with a Windows TDLib build.

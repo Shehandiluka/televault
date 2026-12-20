@@ -69,9 +69,10 @@ jobs:
         run: |
           rm -rf Payload && mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          nm -gU Payload/Runner.app/Frameworks/televault_native.framework/televault_native 2>/dev/null | grep -q _tv_call \
-            || nm -gU Payload/Runner.app/Runner | grep -q _tv_call \
-            || { echo "Rust core (tv_call) not linked into the app"; exit 1; }
+          nm -gU Payload/Runner.app/Frameworks/televault_native.framework/televault_native > syms.txt 2>/dev/null || true
+          nm -gU Payload/Runner.app/Runner >> syms.txt 2>/dev/null || true
+          grep -c "_tv_call$" syms.txt || { echo "Rust core (tv_call) not linked into the app"; exit 1; }
+          grep -c "_td_create_client_id$" syms.txt || { echo "TDLib not linked into the app"; exit 1; }
           zip -qry TeleVault.ipa Payload
           VER=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *([^+]+).*/\1/')
           TAG="v$VER-$RUN"
